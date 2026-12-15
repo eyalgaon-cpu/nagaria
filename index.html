@@ -1254,22 +1254,47 @@ function switchScreen(screen) {
   document.getElementById('bnav-installation').classList.toggle('active', screen==='installation');
   document.getElementById('bnav-suppliers').classList.toggle('active', screen==='suppliers');
   document.getElementById('tabs-container').parentElement.style.display = screen==='production' ? '' : 'none';
-  if (screen==='hardware' && !hwProjectId && activeProjects().length) {
-    hwSelectProject(activeProjects()[0].id);
+  // פרויקט בפוקוס: הפרויקט שנבחר אחרון בכל מסך — עובר איתך בין המסכים
+  const ap = activeProjects();
+  const focus = (currentProjectId && ap.some(p=>p.id===currentProjectId)) ? currentProjectId : null;
+  const first = ap.length ? ap[0].id : null;
+  if (screen==='production') {
+    renderTabs(); renderView();
   }
-  if (screen==='materials' && !matProjectId && activeProjects().length) {
-    matBuildProjSeg();
-    matSelectProject(activeProjects()[0].id);
+  if (screen==='hardware' && ap.length) {
+    const target = focus || hwProjectId || first;
+    if (target !== hwProjectId) hwSelectProject(target);
+    highlightProjSeg('hw-proj-seg', target);
   }
-  if (screen==='finance' && !finProjectId && activeProjects().length) {
-    finSelectProject(activeProjects()[0].id);
+  if (screen==='materials' && ap.length) {
+    if (!matProjectId) matBuildProjSeg();
+    const target = focus || matProjectId || first;
+    if (target !== matProjectId) matSelectProject(target);
+    highlightProjSeg('mat-proj-seg', target);
+  }
+  if (screen==='finance' && ap.length) {
+    const target = focus || finProjectId || first;
+    if (target !== finProjectId) finSelectProject(target);
+    highlightProjSeg('fin-proj-seg', target);
   }
   if (screen==='installation') {
+    if (focus) instProjectId = focus;
     instBuildProjSeg();
   }
   if (screen==='suppliers') {
     supLoad();
   }
+}
+
+// מסמן את הכפתור של הפרויקט הנבחר בשורת הפרויקטים של מסך
+function highlightProjSeg(segId, id) {
+  document.querySelectorAll('#'+segId+' [data-pid]').forEach(b =>
+    b.classList.toggle('active', b.dataset.pid === id));
+}
+
+// בחירה ידנית של פרויקט במסך כלשהו — הופך אותו לפרויקט בפוקוס לכל המסכים
+function setFocusProject(id) {
+  currentProjectId = id;
 }
 
 // ===== API & ייצור =====
@@ -1386,7 +1411,7 @@ function renderTabs() {
   container.innerHTML = tabs.map(p => {
     const isActive = currentProjectId === (p.id||null);
     const hasAlert = p.alerts && p.alerts.length > 0;
-    return `<button class="tab ${isActive?'active':''}" onclick="switchTo(${p.id?'"'+p.id+'"':'null'})">
+    return `<button class="tab ${isActive?'active':''}" onclick="switchTo(${p.id?"'"+p.id+"'":'null'})">
       ${hasAlert?'<span class="tab-alert"></span>':''}${p.name}
     </button>`;
   }).join('');
@@ -1975,7 +2000,7 @@ function hwBuildProjSeg() {
   const seg=document.getElementById('hw-proj-seg');
   const ap = activeProjects();
   seg.innerHTML=ap.map((p,i)=>
-    `<button class="seg-btn ${i===0?'active':''}" onclick="hwSelectProject('${p.id}',this)">${p.name}</button>`
+    `<button class="seg-btn ${i===0?'active':''}" data-pid="${p.id}" onclick="setFocusProject('${p.id}');hwSelectProject('${p.id}',this)">${p.name}</button>`
   ).join('');
   if(ap.length)hwSelectProject(ap[0].id);
 }
@@ -2592,7 +2617,7 @@ function matBuildProjSeg() {
   const seg = document.getElementById('mat-proj-seg');
   if (!seg) return;
   seg.innerHTML = activeProjects().map((p,i) =>
-    `<button class="seg-btn ${i===0?'active':''}" onclick="matSaveFurnIfDirty();matSelectProject('${p.id}',this)">${p.name}</button>`
+    `<button class="seg-btn ${i===0?'active':''}" data-pid="${p.id}" onclick="setFocusProject('${p.id}');matSaveFurnIfDirty();matSelectProject('${p.id}',this)">${p.name}</button>`
   ).join('');
 }
 
@@ -2910,7 +2935,7 @@ function finBuildProjSeg() {
   if(!seg) return;
   const ap = activeProjects();
   seg.innerHTML = ap.map((p,i) =>
-    `<button class="fin-proj-btn ${i===0?'active':''}" onclick="finSelectProject('${p.id}',this)">${p.name}</button>`
+    `<button class="fin-proj-btn ${i===0?'active':''}" data-pid="${p.id}" onclick="setFocusProject('${p.id}');finSelectProject('${p.id}',this)">${p.name}</button>`
   ).join('');
   if(ap.length) finSelectProject(ap[0].id);
 }
@@ -3105,7 +3130,7 @@ let swRegistration = null;
 async function registerSW() {
   if (!('serviceWorker' in navigator)) return;
   try {
-    swRegistration = await navigator.serviceWorker.register('/nagaria/sw.js?v=24');
+    swRegistration = await navigator.serviceWorker.register('/nagaria/sw.js?v=25');
 
     // בדוק עדכון בכל טעינה
     swRegistration.addEventListener('updatefound', () => {
@@ -3185,7 +3210,7 @@ function instBuildProjSeg() {
   if (!seg) return;
   const ap = activeProjects();
   seg.innerHTML = ap.map((p,i) =>
-    `<button class="inst-proj-btn ${instProjectId===p.id?'active':''}" onclick="instSelectProject('${p.id}',this)">${p.name}</button>`
+    `<button class="inst-proj-btn ${instProjectId===p.id?'active':''}" data-pid="${p.id}" onclick="setFocusProject('${p.id}');instSelectProject('${p.id}',this)">${p.name}</button>`
   ).join('');
   if (!instProjectId && ap.length) instSelectProject(ap[0].id);
   else if (instProjectId) instRender();
