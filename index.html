@@ -3151,7 +3151,7 @@ let swRegistration = null;
 async function registerSW() {
   if (!('serviceWorker' in navigator)) return;
   try {
-    swRegistration = await navigator.serviceWorker.register('/nagaria/sw.js?v=27');
+    swRegistration = await navigator.serviceWorker.register('/nagaria/sw.js?v=28');
 
     // בדוק עדכון בכל טעינה
     swRegistration.addEventListener('updatefound', () => {
@@ -3346,7 +3346,7 @@ function instRenderFurniture() {
         const item = items[i];
         return `<div class="inst-item ${item.done?'checked':''}">
           <input type="checkbox" ${item.done?'checked':''} onchange="instToggleFollowup('${sid}',${i},this.checked)">
-          <span class="inst-item-label" id="ifl-${sid}-${i}">${esc(item.text)}</span>
+          <span class="inst-item-label" id="ifl-${sid}-${i}" ${String(item.text||'').startsWith('(אדם)')?'style="color:#1565c0"':''}>${esc(item.text)}</span>
           <button class="inst-item-edit" onclick="startEditInstFollowup('${sid}',${i})">✏️</button>
           <button class="inst-item-del" onclick="instDelFollowup('${sid}',${i})">×</button>
         </div>`;
