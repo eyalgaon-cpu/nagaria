@@ -386,6 +386,9 @@
   .sup-name { flex:1; font-size:15px; font-weight:600; color:#333; }
   .sup-debt-zero { font-size:14px; color:#aaa; }
   .sup-debt-pos { font-size:16px; font-weight:700; color:#c0392b; }
+  .sup-debt-neg { font-size:14px; font-weight:700; color:#2e7d32; text-align:left; line-height:1.3; }
+  .sup-debt-neg small { display:block; font-size:11px; font-weight:400; color:#888; }
+  .sup-credit-banner { background:#fff8e1; border:1px solid #f0c36d; color:#7a5a00; border-radius:12px; padding:12px 14px; margin:0 0 12px; font-size:13px; line-height:1.5; }
   .sup-edit-btn { background:none; border:1px solid #ddd; border-radius:8px; padding:5px 10px; font-size:13px; cursor:pointer; color:#666; }
   .sup-edit-btn:active { background:#f5f5f5; }
   .sup-note { font-size:12px; color:#888; margin-top:2px; }
@@ -1056,6 +1059,7 @@
     <span class="sup-total-label">סה"כ חובות פתוחים</span>
     <span class="sup-total-amount" id="sup-total-amount">0 ₪</span>
   </div>
+  <div class="sup-credit-banner" id="sup-credit-banner" style="display:none"></div>
   <div class="sup-card" id="sup-list-card">
     <div id="sup-list"></div>
     <button class="sup-add-btn" onclick="supOpenAdd()">＋ הוסף ספק</button>
@@ -3147,7 +3151,7 @@ let swRegistration = null;
 async function registerSW() {
   if (!('serviceWorker' in navigator)) return;
   try {
-    swRegistration = await navigator.serviceWorker.register('/nagaria/sw.js?v=26');
+    swRegistration = await navigator.serviceWorker.register('/nagaria/sw.js?v=27');
 
     // בדוק עדכון בכל טעינה
     swRegistration.addEventListener('updatefound', () => {
@@ -3590,8 +3594,19 @@ function supCalcDebt(s) {
 }
 
 function supRender() {
-  const total = supData.reduce((t, s) => t + supCalcDebt(s).balance, 0);
+  // סה"כ חובות = רק ספקים שאתה חייב להם. ספקים במינוס (תשלומים > חיובים) מוצגים בנפרד
+  const balances = supData.map(s => supCalcDebt(s).balance);
+  const total = balances.filter(b => b > 0).reduce((t, b) => t + b, 0);
+  const credit = -balances.filter(b => b < 0).reduce((t, b) => t + b, 0);
+  const negCount = balances.filter(b => b < 0).length;
   document.getElementById('sup-total-amount').textContent = total.toLocaleString('he-IL') + ' ₪';
+  const cb = document.getElementById('sup-credit-banner');
+  if (credit > 0) {
+    cb.style.display = 'block';
+    cb.innerHTML = `⚠ אצל ${negCount} ספקים רשומים תשלומים גדולים מהחיובים, בסך ${credit.toLocaleString('he-IL')} ₪. כנראה חסרות חשבוניות — מסומנים בירוק ברשימה.`;
+  } else {
+    cb.style.display = 'none';
+  }
 
   const list = document.getElementById('sup-list');
   list.innerHTML = '';
@@ -3599,7 +3614,9 @@ function supRender() {
     const { balance } = supCalcDebt(s);
     const debtHtml = balance > 0
       ? `<span class="sup-debt-pos">${balance.toLocaleString('he-IL')} ₪</span>`
-      : `<span class="sup-debt-zero">אין חוב</span>`;
+      : balance < 0
+        ? `<span class="sup-debt-neg">שולם יותר ב-${(-balance).toLocaleString('he-IL')} ₪<small>חסר חיוב?</small></span>`
+        : `<span class="sup-debt-zero">אין חוב</span>`;
     const row = document.createElement('div');
     row.className = 'sup-row';
     row.innerHTML = `
