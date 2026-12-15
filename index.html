@@ -553,6 +553,8 @@
   .bnav-icon { font-size: 22px; line-height: 1; }
 
   /* ===== מסך פרזול ===== */
+  /* בחירת פרויקט נעשית משורת הלשוניות העליונה בכל המסכים */
+  .proj-picker-card { display: none !important; }
   .hw-screen { display: none; }
   .hw-screen.active { display: block; }
 
@@ -711,7 +713,7 @@
 
 <!-- מסך פרזול -->
 <div class="content hw-screen" id="hw-screen">
-  <div class="hw-card">
+  <div class="hw-card proj-picker-card">
     <div class="hw-sec">פרויקט</div>
     <div class="seg" id="hw-proj-seg"></div>
   </div>
@@ -854,7 +856,7 @@
 
 <!-- מסך חומרים -->
 <div class="content mat-screen" id="mat-screen">
-  <div class="mat-card">
+  <div class="mat-card proj-picker-card">
     <div class="hw-sec">פרויקט</div>
     <div class="seg" id="mat-proj-seg"></div>
   </div>
@@ -931,7 +933,7 @@
 
 <!-- מסך כספים -->
 <div class="content fin-screen" id="fin-screen">
-  <div class="fin-card">
+  <div class="fin-card proj-picker-card">
     <div class="fin-sec">פרויקט</div>
     <div class="fin-proj-seg" id="fin-proj-seg"></div>
   </div>
@@ -1007,7 +1009,7 @@
 
 
 <div class="content inst-screen" id="inst-screen">
-  <div class="inst-card">
+  <div class="inst-card proj-picker-card">
     <div class="inst-sec">פרויקט</div>
     <div class="inst-proj-seg" id="inst-proj-seg"></div>
   </div>
@@ -1253,7 +1255,8 @@ function switchScreen(screen) {
   document.getElementById('bnav-materials').classList.toggle('active', screen==='materials');
   document.getElementById('bnav-installation').classList.toggle('active', screen==='installation');
   document.getElementById('bnav-suppliers').classList.toggle('active', screen==='suppliers');
-  document.getElementById('tabs-container').parentElement.style.display = screen==='production' ? '' : 'none';
+  document.getElementById('tabs-container').parentElement.style.display = '';
+  document.getElementById('tabs-container').style.display = screen==='suppliers' ? 'none' : '';
   // פרויקט בפוקוס: הפרויקט שנבחר אחרון בכל מסך — עובר איתך בין המסכים
   const ap = activeProjects();
   const focus = (currentProjectId && ap.some(p=>p.id===currentProjectId)) ? currentProjectId : null;
@@ -1261,28 +1264,33 @@ function switchScreen(screen) {
   if (screen==='production') {
     renderTabs(); renderView();
   }
-  if (screen==='hardware' && ap.length) {
-    const target = focus || hwProjectId || first;
-    if (target !== hwProjectId) hwSelectProject(target);
-    highlightProjSeg('hw-proj-seg', target);
-  }
-  if (screen==='materials' && ap.length) {
-    if (!matProjectId) matBuildProjSeg();
-    const target = focus || matProjectId || first;
-    if (target !== matProjectId) matSelectProject(target);
-    highlightProjSeg('mat-proj-seg', target);
-  }
-  if (screen==='finance' && ap.length) {
-    const target = focus || finProjectId || first;
-    if (target !== finProjectId) finSelectProject(target);
-    highlightProjSeg('fin-proj-seg', target);
-  }
-  if (screen==='installation') {
-    if (focus) instProjectId = focus;
-    instBuildProjSeg();
+  if (screen==='materials' && !matProjectId) matBuildProjSeg();
+  if (['hardware','materials','finance','installation'].includes(screen) && ap.length) {
+    const own = {hardware:hwProjectId, materials:matProjectId, finance:finProjectId, installation:instProjectId}[screen];
+    const target = focus || own || first;
+    currentProjectId = target;
+    applyProjectToScreen(screen, target);
+    renderTabs();
   }
   if (screen==='suppliers') {
     supLoad();
+  }
+}
+
+// מציג פרויקט במסך פרזול/חומרים/כספים/התקנות
+function applyProjectToScreen(screen, id) {
+  if (screen==='hardware') {
+    if (id !== hwProjectId) hwSelectProject(id);
+    highlightProjSeg('hw-proj-seg', id);
+  } else if (screen==='materials') {
+    if (id !== matProjectId) { matSaveFurnIfDirty(); matSelectProject(id); }
+    highlightProjSeg('mat-proj-seg', id);
+  } else if (screen==='finance') {
+    if (id !== finProjectId) finSelectProject(id);
+    highlightProjSeg('fin-proj-seg', id);
+  } else if (screen==='installation') {
+    instProjectId = id;
+    instBuildProjSeg();
   }
 }
 
@@ -1415,10 +1423,19 @@ function renderTabs() {
       ${hasAlert?'<span class="tab-alert"></span>':''}${p.name}
     </button>`;
   }).join('');
+  const act = container.querySelector('.tab.active');
+  if (act) act.scrollIntoView({inline:'center', block:'nearest'});
 }
 
 function switchTo(id) {
   currentProjectId = (id==='null'||id===null) ? null : id;
+  if (currentScreen !== 'production') {
+    // "הכל" ממסך אחר — חוזר לדף הפרויקטים בייצור
+    if (!currentProjectId) { switchScreen('production'); window.scrollTo(0,0); return; }
+    applyProjectToScreen(currentScreen, currentProjectId);
+    renderTabs(); window.scrollTo(0,0);
+    return;
+  }
   renderTabs(); renderView(); window.scrollTo(0,0);
 }
 
@@ -2017,7 +2034,7 @@ async function hwSelectProject(id, el) {
   hwFurnList=proj?proj.spaces.map(s=>({id:s.id,code:s.itemNum||'',name:s.name})):[];
   document.getElementById('hw-editor').style.display='none';
   if(!hwData[id]){
-    showSnack('טוען פרזול...');
+    if (currentScreen==='hardware') showSnack('טוען פרזול...');
     const r=await api({action:'getHardware',projectId:id});
     if(r.success&&r.data) hwData[id]=r.data;
     else hwData[id]={};
@@ -3130,7 +3147,7 @@ let swRegistration = null;
 async function registerSW() {
   if (!('serviceWorker' in navigator)) return;
   try {
-    swRegistration = await navigator.serviceWorker.register('/nagaria/sw.js?v=25');
+    swRegistration = await navigator.serviceWorker.register('/nagaria/sw.js?v=26');
 
     // בדוק עדכון בכל טעינה
     swRegistration.addEventListener('updatefound', () => {
